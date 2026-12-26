@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Accounts Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#0f1411;color:#f5f2e8}
+header{padding:22px;text-align:center}h1{margin:0;font-size:34px}.sub{color:#c8f169;font-size:18px}
+.warn{margin:0 18px 16px;background:#3a2410;border:2px solid #ff8a3d;padding:14px;border-radius:16px;font-size:17px;text-align:center}
+.bar{display:flex;gap:12px;flex-wrap:wrap;padding:0 18px 16px}
+input,select,textarea{width:100%;padding:16px;font-size:18px;border-radius:14px;border:2px solid #2a332c;background:#161a19;color:#fff}
+button{padding:16px 22px;font-size:19px;font-weight:700;border:0;border-radius:16px;cursor:pointer}
+.big{background:#c8f169;color:#101410;flex:1;min-width:180px}.ghost{background:#222a24;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding:0 18px 30px}
+.card{background:#161a19;border:2px solid #2a332c;border-radius:20px;padding:18px}
+.card h2{margin:0 0 8px;font-size:24px}.meta{color:#cfd6cc;line-height:1.6;font-size:16px;word-break:break-word}
+.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.open{background:#ff8a3d;color:#101410;flex:1;text-align:center;text-decoration:none;padding:16px;border-radius:16px;font-size:19px;font-weight:800}
+.edit{background:#c8f169;color:#101410}.del{background:#3a1a1a;color:#ffb3b3}
+dialog{border:0;border-radius:20px;background:#161a19;color:#fff;width:min(560px,92vw);padding:22px}
+dialog::backdrop{background:#000a}label{display:block;margin:12px 0 6px;font-size:17px}
+.count{text-align:center;color:#cfd6cc;padding-bottom:10px}
+</style></head><body>
+<header><h1>🗂️ My Accounts Manager</h1><p class="sub">All my accounts. One place. Easy.</p></header>
+<div class="warn">⚠️ <b>No password. No cookie. No token.</b><br>Only nickname, device, student and note. Login yourself on the official page.</div>
+<div class="bar">
+<input id="search" placeholder="🔍 Search account, student, device..." style="flex:2;min-width:220px">
+<button class="big" onclick="openForm()">➕ Add Account</button>
+<button class="ghost" onclick="exportData()">⬇ Export</button>
+<label class="ghost" style="padding:16px 22px;border-radius:16px;font-size:19px;font-weight:700;cursor:pointer;margin:0">⬆ Import<input type="file" accept=".json" hidden onchange="importData(event)"></label>
+</div>
+<div class="count" id="count"></div>
+<div class="grid" id="grid"></div>
+
+<dialog id="dlg"><h2 id="dlgTitle">Add Account</h2>
+<label>Account nickname *</label><input id="fName" placeholder="Account 1 - Computer">
+<label>Device</label><select id="fDevice"><option>Computer</option><option>Phone 1</option><option>Phone 2</option><option>Student</option><option>Other</option></select>
+<label>Student name</label><input id="fStudent" placeholder="Student name (optional)">
+<label>Open link</label><input id="fLink" placeholder="https://...">
+<label>Note</label><textarea id="fNote" rows="3" placeholder="What work is in this account?"></textarea>
+<div class="row"><button class="big" onclick="save()">💾 Save</button><button class="ghost" onclick="dlg.close()">Cancel</button></div>
+</dialog>
+
+<script>
+let data=JSON.parse(localStorage.getItem('myAccounts')||'[]'), editId=null;
+const grid=document.getElementById('grid'),search=document.getElementById('search'),dlg=document.getElementById('dlg');
+function persist(){localStorage.setItem('myAccounts',JSON.stringify(data))}
+function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const q=search.value.toLowerCase();
+ const list=data.filter(a=>JSON.stringify(a).toLowerCase().includes(q));
+ document.getElementById('count').textContent=data.length+' accounts total • showing '+list.length;
+ grid.innerHTML=list.length?list.map(a=>`<div class="card"><h2>${esc(a.name)}</h2><div class="meta">📱 ${esc(a.device)}<br>${a.student?'🎓 '+esc(a.student)+'<br>':''}${a.note?'📝 '+esc(a.note):''}</div><div class="row">${a.link?`<a class="open" href="${esc(a.link)}" target="_blank" rel="noopener">▶ Open</a>`:''}<button class="edit" onclick="openForm('${a.id}')">✏️ Edit</button><button class="del" onclick="del('${a.id}')">🗑 Delete</button></div></div>`).join(''):'<p style="text-align:center;font-size:20px">No account yet. Tap ➕ Add Account.</p>';
+}
+function openForm(id){editId=id||null;const a=data.find(x=>x.id===id)||{};dlgTitle.textContent=id?'Edit Account':'Add Account';fName.value=a.name||'';fDevice.value=a.device||'Computer';fStudent.value=a.student||'';fLink.value=a.link||'';fNote.value=a.note||'';dlg.showModal()}
+function save(){if(!fName.value.trim()){alert('Write account nickname');return}
+ const a={id:editId||Date.now()+'',name:fName.value.trim(),device:fDevice.value,student:fStudent.value.trim(),link:fLink.value.trim(),note:fNote.value.trim()};
+ if(editId)data=data.map(x=>x.id===editId?a:x);else data.unshift(a);persist();dlg.close();render()}
+function del(id){if(confirm('Delete this account card?')){data=data.filter(x=>x.id!==id);persist();render()}}
+function exportData(){const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-accounts-backup.json';a.click()}
+function importData(e){const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d))throw 0;data=d;persist();render();alert('Import done: '+d.length+' accounts')}).catch(()=>alert('Wrong file'))}
+search.oninput=render;render();
+</script></body></html>
